@@ -6,6 +6,7 @@ import discord
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, users
 from resources import emojis, exceptions, functions, regex, settings
 
@@ -63,7 +64,7 @@ class ArtifactsCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_author)
                         if user_name_match:

@@ -7,6 +7,7 @@ import discord
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import exceptions, functions, regex, settings
 
@@ -73,12 +74,12 @@ class DuelCog(commands.Cog):
                 user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
-                    embed_users.append(message.guild.get_member(user_id))
+                    embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if not user_name_match or not embed_users: return
                 if interaction_user not in embed_users: return
                 if not user_settings.bot_enabled or not user_settings.alert_duel.enabled: return
@@ -97,8 +98,9 @@ class DuelCog(commands.Cog):
                 if user_settings.multiplier_management_enabled:
                     await user_settings.update_multiplier(activity, time_left)
                 reminder_message = user_settings.alert_duel.message.replace('{command}', user_command)
+                user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(interaction_user.id, activity, time_left,
+                    await reminders.insert_user_reminder(interaction_user.id, user_name, activity, time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -123,9 +125,6 @@ class DuelCog(commands.Cog):
                 if interaction_user is None:
                     interaction_user_name_match = re.search(r'\*\*(.+?)\*\* ~-~', duelled_users[0])
                     interaction_user_name = interaction_user_name_match.group(1)
-                    interaction_users = await functions.get_member_by_name(self.bot, message.guild, interaction_user_name)
-                    if len(interaction_users) > 1:
-                        return
                     user_command_message = (
                         await messages.find_message(message.channel.id, regex.COMMAND_DUEL,
                                                     user_name=interaction_user_name)
@@ -150,8 +149,9 @@ class DuelCog(commands.Cog):
                     if interaction_user_settings.bot_enabled and interaction_user_settings.alert_duel.enabled:
                         user_command = await functions.get_slash_command(interaction_user_settings, 'duel')
                         reminder_message = interaction_user_settings.alert_duel.message.replace('{command}', user_command)
+                        user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                         reminder: reminders.Reminder = (
-                            await reminders.insert_user_reminder(interaction_user.id, 'duel', time_left,
+                            await reminders.insert_user_reminder(interaction_user.id, user_name, 'duel', time_left,
                                                                  message.channel.id, reminder_message)
                             )
                         await functions.add_reminder_reaction(message, reminder, interaction_user_settings)
@@ -160,15 +160,12 @@ class DuelCog(commands.Cog):
                     duel_user_name_match = re.search(r'\*\*(.+?)\*\* ~-~', duelled_users[1])
                     if duel_user_name_match:
                         duel_user_name = duel_user_name_match.group(1)
-                        duel_users = await functions.get_member_by_name(self.bot, message.guild, duel_user_name)
-                        if len(duel_users) > 1:
-                            return
+                        duel_user = await users_cache.get_or_fetch_user_by_name(message.guild, duel_user_name)
                     if not duel_user_name_match:
                         await functions.add_warning_reaction(message)
                         await errors.log_error('Duelled user not found in duel message.', message)
                         return
-                    if not duel_users: return
-                    duel_user = duel_users[0]
+                    if not duel_user: return
                 try:
                     duel_user_settings: users.User = await users.get_user(duel_user.id)
                 except exceptions.FirstTimeUserError:
@@ -179,8 +176,9 @@ class DuelCog(commands.Cog):
                     if time_left < timedelta(0): return
                     user_command = await functions.get_slash_command(duel_user_settings, 'duel')
                     reminder_message = duel_user_settings.alert_duel.message.replace('{command}', user_command)
+                    user_name = duel_user.global_name if duel_user.global_name is not None else duel_user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(duel_user.id, 'duel', time_left,
+                        await reminders.insert_user_reminder(duel_user.id, user_name, 'duel', time_left,
                                                              message.channel.id, reminder_message)
                     )
                     if not created_reminder:

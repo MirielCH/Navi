@@ -81,8 +81,9 @@ class CelebrationCog(commands.Cog):
                 time_to_midnight = end_time - current_time
                 user_command = await functions.get_slash_command(user_settings, 'cel dailyquest')
                 reminder_message = user_settings.alert_cel_dailyquest.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'cel-dailyquest', time_to_midnight,
+                    await reminders.insert_user_reminder(user.id, user_name, 'cel-dailyquest', time_to_midnight,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -123,8 +124,9 @@ class CelebrationCog(commands.Cog):
                 if time_left < timedelta(0): return
                 user_command = await functions.get_slash_command(user_settings, 'cel multiply')
                 reminder_message = user_settings.alert_cel_multiply.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'cel-multiply', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'cel-multiply', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'cel-multiply'))
@@ -164,8 +166,9 @@ class CelebrationCog(commands.Cog):
                 if time_left < timedelta(0): return
                 user_command = await functions.get_slash_command(user_settings, 'cel sacrifice')
                 reminder_message = user_settings.alert_cel_multiply.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'cel-sacrifice', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'cel-sacrifice', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'cel-sacrifice'))
@@ -191,8 +194,9 @@ class CelebrationCog(commands.Cog):
                 if time_left < timedelta(0): return
                 user_command = await functions.get_slash_command(user_settings, 'cel multiply')
                 reminder_message = user_settings.alert_cel_multiply.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'cel-multiply', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'cel-multiply', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -216,8 +220,9 @@ class CelebrationCog(commands.Cog):
                 time_left -= time_elapsed
                 user_command = await functions.get_slash_command(user_settings, 'cel dailyquest')
                 reminder_message = user_settings.alert_cel_dailyquest.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'cel-dailyquest', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'cel-dailyquest', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -242,8 +247,9 @@ class CelebrationCog(commands.Cog):
                 if time_left < timedelta(0): return
                 user_command = await functions.get_slash_command(user_settings, 'cel sacrifice')
                 reminder_message = user_settings.alert_cel_sacrifice.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'cel-sacrifice', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'cel-sacrifice', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)

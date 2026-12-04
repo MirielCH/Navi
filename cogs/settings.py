@@ -2,11 +2,14 @@
 # pyright: reportInvalidTypeForm=false
 """Contains settings commands"""
 
+import asyncio
+
 import discord
 from discord.ext import bridge, commands
 from discord.ext.bridge import BridgeOption
 import re
 
+from cache import users as users_cache
 from database import clans, errors, reminders, users
 from content import settings as settings_cmd
 from resources import emojis, exceptions, functions, settings, strings
@@ -239,42 +242,37 @@ class SettingsCog(commands.Cog):
                     if clan_leader.isnumeric():
                         clan_leaders.append(int(clan_leader))
                     else:
-                        user_name_match = re.search(r'^(.+?)(?:#(\d+?))?$', clan_leader)
+                        user_name_match = re.search(r'^(.+?)$', clan_leader)
                         if not user_name_match:
                             await functions.add_warning_reaction(message_after)
                             await errors.log_error(f'Couldn\'t find user ID or name for guild list leader "{clan_leader}".',
                                                     message_after)
                             return
                         username = user_name_match.group(1)
-                        discriminator = user_name_match.group(2)
-                        if discriminator is not None:
-                            clan_leader = discord.utils.get(message_before.guild.members,
-                                                            name=username, discriminator=discriminator)
-                        else:
-                            clan_leader = discord.utils.get(message_before.guild.members,
-                                                            name=username)
+                        clan_leader = await users_cache.get_or_fetch_user_by_name(message_before.guild, username)
                         clan_leaders.append(clan_leader.id)
                 clan_members = message_clan_members.split('\n')
                 clan_member_ids = []
+                member_fetch_count = 0
                 for member in clan_members:
                     user_id_match = re.search(r'^ID: \*\*(\d+?)\*\*$', member)
                     if user_id_match:
                         member_id = int(user_id_match.group(1))
                     else:
-                        user_name_match = re.search(r'^\*\*(.+?)(?:#(\d+?))?\*\*$', member)
+                        user_name_match = re.search(r'^\*\*(.+?)\*\*$', member)
                         if not user_name_match:
                             await functions.add_warning_reaction(message_after)
                             await errors.log_error(f'Couldn\'t find user ID or name for guild list member "{member}".',
                                                    message_after)
                             return
                         username = user_name_match.group(1)
-                        discriminator = user_name_match.group(2)
-                        if discriminator is not None:
-                            member = discord.utils.get(message_before.guild.members,
-                                                    name=username, discriminator=discriminator)
-                        else:
-                            member = discord.utils.get(message_before.guild.members,
-                                                    name=username)
+                        member = await users_cache.get_user_by_name(username)
+                        if not member:
+                            if member_fetch_count >= 5:
+                                await asyncio.sleep(1)
+                                member_fetch_count = 0
+                            member = await users_cache.get_or_fetch_user_by_name(message_before.guild, username)
+                            member_fetch_count += 1
                         member_id = member.id
                     clan_member_ids.append(member_id)
                 try:

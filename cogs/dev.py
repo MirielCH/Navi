@@ -431,25 +431,62 @@ class DevCog(commands.Cog):
         else:
             await interaction.edit(content='Shutdown aborted.', view=None)
 
-    @dev_group.command(name='cache', description='Shows messagecache size', guild_ids=settings.DEV_GUILDS)
+    @dev_group.command(name='cache', description='Shows cache size', guild_ids=settings.DEV_GUILDS)
     async def dev_cache(self, ctx: bridge.BridgeContext):
         """Shows message cache size"""
         if ctx.author.id not in settings.DEV_IDS:
             if ctx.is_app: await ctx.respond(MSG_NOT_DEV, ephemeral=True)
             return
-        from cache import messages
-        cache_size = sys.getsizeof(messages._MESSAGE_CACHE)
+
+        skip_attributes = {"_state"}
+
+        def deep_getsizeof(object, seen=None):
+            seen = seen if seen is not None else set()
+            if id(object) in seen:
+                return 0
+            seen.add(id(object))
+            size = sys.getsizeof(object)
+
+            if isinstance(object, dict):
+                size += sum(deep_getsizeof(key, seen) + deep_getsizeof(value, seen) for key, value in object.items())
+            elif isinstance(object, (list, tuple, set, frozenset)):
+                size += sum(deep_getsizeof(index, seen) for index in object)
+            else:
+                # slotted objects (e.g. discord.User)
+                for cls in type(object).__mro__:
+                    slots = cls.__dict__.get("__slots__", ())
+                    if isinstance(slots, str):
+                        slots = (slots,)
+                    for name in slots:
+                        if name in skip_attributes or name in ("__weakref__", "__dict__"):
+                            continue
+                        try:
+                            size += deep_getsizeof(getattr(object, name), seen)
+                        except AttributeError:
+                            pass
+                # regular objects with __dict__
+                if hasattr(object, "__dict__"):
+                    size += deep_getsizeof(vars(object), seen)
+            return size
+
+        from cache import messages, users
+        user_cache_size = deep_getsizeof(str(users._USER_CACHE))
+        message_cache_size = deep_getsizeof(str(messages._MESSAGE_CACHE))
         channel_count = len(messages._MESSAGE_CACHE)
         message_count = 0
         for channel_messages in messages._MESSAGE_CACHE.values():
             message_count += len(channel_messages)
-            cache_size += sys.getsizeof(channel_messages)
+            message_cache_size += sys.getsizeof(channel_messages)
             for message in channel_messages:
-                cache_size += sys.getsizeof(message)
+                message_cache_size += sys.getsizeof(message)
         await ctx.respond(
-            f'Cache size: {cache_size / 1024:,.2f} KB\n'
+            f'### Message Cache\n'
+            f'Cache size: {message_cache_size / 1024:,.2f} KB\n'
             f'Channel count: {channel_count:,}\n'
             f'Message count: {message_count:,}\n'
+            f'### User Cache\n'
+            f'Cache size: {user_cache_size / 1024:,.2f} KB\n'
+            f'User count: {len(users._USER_CACHE):,}\n'
         )
 
     @dev_group.command(name='server-list', aliases=('servers',), description='List all servers the bot is in',

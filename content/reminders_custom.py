@@ -49,8 +49,9 @@ async def command_custom_reminder(ctx: Union[discord.ApplicationContext, command
     if user_id_match:
         await functions.reply_or_respond(ctx, 'Nice try.', True)
         return
+    user_name = ctx.author.global_name if ctx.author.global_name is not None else ctx.author.name
     reminder: reminders.Reminder = (
-        await reminders.insert_user_reminder(ctx.author.id, 'custom', time_left,
+        await reminders.insert_user_reminder(ctx.author.id, user_name, 'custom', time_left,
                                              ctx.channel.id, message)
     )
     if reminder.record_exists:

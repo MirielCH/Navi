@@ -9,6 +9,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import emojis, exceptions, functions, logs, regex, settings, strings
 
@@ -242,7 +243,7 @@ class PetsCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -318,8 +319,9 @@ class PetsCog(commands.Cog):
                             summary_reminder_max = None
                     reminder_created = True
                     reminder_message = user_settings.alert_pets.message.replace('{id}', pet_id).replace('{emoji}',pet_emoji)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, f'pets-{pet_id}', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, f'pets-{pet_id}', time_left,
                                                              message.channel.id, reminder_message)
                     )
                 if reminder_created and user_settings.reactions_enabled: await message.add_reaction(emojis.NAVI)
@@ -351,7 +353,7 @@ class PetsCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -385,7 +387,7 @@ class PetsCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -446,8 +448,9 @@ class PetsCog(commands.Cog):
                             reminder_message = (
                                 user_settings.alert_pets.message.replace('{id}', timestring_type.upper()).replace('{emoji}','').strip()
                             )
+                            user_name = user.global_name if user.global_name is not None else user.name
                             reminder: reminders.Reminder = (
-                                await reminders.insert_user_reminder(user.id, f'pets-{timestring_type.upper()}',
+                                await reminders.insert_user_reminder(user.id, user_name, f'pets-{timestring_type.upper()}',
                                                                      time_left, message.channel.id, reminder_message)
                             )
                         if user_settings.reactions_enabled: await message.add_reaction(emojis.NAVI)

@@ -8,6 +8,7 @@ import discord
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import emojis, exceptions, functions, regex, settings
 
@@ -75,12 +76,12 @@ class DungeonMinibossCog(commands.Cog):
                 user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
-                    embed_users.append(message.guild.get_member(user_id))
+                    embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if not user_name_match or not embed_users:
                         await functions.add_warning_reaction(message)
                         await errors.log_error('Embed user not found for dungeon cooldown message.', message)
@@ -101,8 +102,9 @@ class DungeonMinibossCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring)
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_dungeon_miniboss.message.replace('{command}', user_command)
+                user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(interaction_user.id, 'dungeon-miniboss', time_left,
+                    await reminders.insert_user_reminder(interaction_user.id, user_name, 'dungeon-miniboss', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -163,7 +165,7 @@ class DungeonMinibossCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
@@ -192,9 +194,9 @@ class DungeonMinibossCog(commands.Cog):
                         player_list = dungeon_start_message.content.split('\n')[0].split('|')[-1].strip()
                         player_names = re.findall(r'(.+?)(?:,|$)', player_list)
                         for player_name in player_names:
-                            guild_members = await functions.get_member_by_name(self.bot, message.guild, player_name.strip())
-                            if guild_members:
-                                dungeon_users.append(guild_members[0])
+                            guild_member = await users_cache.get_or_fetch_user_by_name(message.guild, player_name.strip())
+                            if guild_member:
+                                dungeon_users.append(guild_member)
                     if not slash_command:
                         dungeon_users.append(user)
                         for mentioned_user in user_command_message.mentions:
@@ -210,8 +212,9 @@ class DungeonMinibossCog(commands.Cog):
                     time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'dungeon-miniboss')
                     if time_left < timedelta(0): continue
                     reminder_message = user_settings.alert_dungeon_miniboss.message.replace('{command}', user_command)
+                    user_name = dungeon_user.global_name if dungeon_user.global_name is not None else dungeon_user.name
                     reminder: reminders.Reminder = (
-                       await reminders.insert_user_reminder(dungeon_user.id, 'dungeon-miniboss', time_left,
+                       await reminders.insert_user_reminder(dungeon_user.id, user_name, 'dungeon-miniboss', time_left,
                                                             message.channel.id, reminder_message)
                     )
                     if not message.reactions:

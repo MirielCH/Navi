@@ -10,6 +10,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import exceptions, functions, regex, settings
 
@@ -100,8 +101,9 @@ class LotteryCog(commands.Cog):
                 time_left = time_left + timedelta(seconds=random.randint(0, 120))
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_lottery.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'lottery', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'lottery', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -136,12 +138,12 @@ class LotteryCog(commands.Cog):
                 user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
-                    embed_users.append(message.guild.get_member(user_id))
+                    embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if not user_name_match or not embed_users:
                         await functions.add_warning_reaction(message)
                         return
@@ -169,8 +171,9 @@ class LotteryCog(commands.Cog):
                 else:
                     user_command = f"{user_command} `buy [1-200]`".replace('` `', ' ')
                 reminder_message = user_settings.alert_lottery.message.replace('{command}', user_command)
+                user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(interaction_user.id, 'lottery', time_left,
+                    await reminders.insert_user_reminder(interaction_user.id, user_name, 'lottery', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 
@@ -224,8 +227,9 @@ class LotteryCog(commands.Cog):
                 if time_left < timedelta(0): return
                 time_left = time_left + timedelta(seconds=random.randint(0, 120))
                 reminder_message = user_settings.alert_lottery.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'lottery', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'lottery', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'lottery'))
@@ -262,8 +266,9 @@ class LotteryCog(commands.Cog):
                     time_left = tomorrow_12am - current_time
                 time_left = time_left + timedelta(seconds=random.randint(0, 120))
                 reminder_message = user_settings.alert_lottery.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'lottery', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'lottery', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'lottery'))

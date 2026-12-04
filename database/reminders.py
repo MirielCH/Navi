@@ -33,6 +33,7 @@ class Reminder():
     task_name: str # Unique Task name for scheduling tasks (<user_id>-<activity>)
     triggered: bool
     user_id: int | None
+    user_name: str | None
     record_exists: bool = True
 
     async def delete(self) -> None:
@@ -74,6 +75,7 @@ class Reminder():
         self.task_name = new_settings.task_name
         self.triggered = new_settings.triggered
         self.user_id = new_settings.user_id
+        self.user_name = new_settings.user_name
 
     async def update(self, **updated_settings) -> None:
         """Updates the clan record in the database. Also calls refresh().
@@ -90,6 +92,7 @@ class Reminder():
             reminder_type: str  # "clan" or "user"
             triggered: bool
             user_id: int
+            user_name: str
         """
         await _update_reminder(self, **updated_settings)
         await self.refresh()
@@ -138,16 +141,18 @@ async def _dict_to_reminder(record: dict, user_id: int | None = None) -> Reminde
     try:
         record_user_id = record.get('user_id_hash', None)
         custom_id = record.get('custom_id', None)
+        user_name = None
         if not record_user_id:
             reminder_type = 'clan'
             task_name = f"{record['clan_name']}-{record['activity']}"
         else:
             reminder_type = 'user'
+            sql = f'SELECT user_id_token FROM users WHERE user_id_hash=?'
+            cur = settings.NAVI_DB.cursor()
+            cur.execute(sql, (record['user_id_hash'],))
             if not user_id:
-                sql = f'SELECT user_id_token FROM users WHERE user_id_hash=?'
-                cur = settings.NAVI_DB.cursor()
-                cur.execute(sql, (record['user_id_hash'],))
                 user_id = int(functions.decrypt(dict(cur.fetchone())['user_id_token'])) # pyright: ignore
+            user_name = functions.decrypt(record['user_name_token'])
             if custom_id is not None:
                 task_name = f"{user_id}-{record['activity']}-{custom_id}"
             else:
@@ -163,6 +168,7 @@ async def _dict_to_reminder(record: dict, user_id: int | None = None) -> Reminde
             task_name = task_name,
             triggered = bool(record['triggered']),
             user_id = user_id,
+            user_name = user_name,
             record_exists = True,
         )
     except Exception as error:
@@ -588,6 +594,7 @@ async def _update_reminder(reminder: Reminder, **updated_settings) -> None:
         reminder_type: str  # "clan" or "user"
         triggered: bool
         user_id: int
+        user_name: str
 
     Raises
     ------
@@ -612,6 +619,9 @@ async def _update_reminder(reminder: Reminder, **updated_settings) -> None:
     if 'channel_id' in updated_settings:
         updated_settings['channel_id_token'] = functions.encrypt(updated_settings['channel_id'])
         del updated_settings['channel_id']
+    if 'user_name' in updated_settings:
+        updated_settings['user_name_token'] = functions.encrypt(updated_settings['user_name'])
+        del updated_settings['user_name']
     try:
         cur = settings.NAVI_DB.cursor()
         sql = f'UPDATE {table} SET'
@@ -638,7 +648,7 @@ async def _update_reminder(reminder: Reminder, **updated_settings) -> None:
     if triggered: scheduled_for_tasks[reminder.task_name] = reminder
 
 
-async def insert_user_reminder(user_id: int, activity: str, time_left: timedelta,
+async def insert_user_reminder(user_id: int, user_name: str, activity: str, time_left: timedelta,
                                channel_id: int, message: str, overwrite_message: Optional[bool] = True) -> Reminder:
     """Inserts a user reminder record.
     This function first checks if a reminder exists. If yes, the existing reminder will be updated instead and
@@ -701,16 +711,17 @@ async def insert_user_reminder(user_id: int, activity: str, time_left: timedelta
             pass
     if reminder is not None:
         if overwrite_message:
-            await reminder.update(end_time=end_time, channel_id=channel_id, message=message)
+            await reminder.update(end_time=end_time, user_name=user_name, channel_id=channel_id, message=message)
         else:
-            await reminder.update(end_time=end_time, channel_id=channel_id)
+            await reminder.update(end_time=end_time, user_name=user_name, channel_id=channel_id)
     else:
         sql = (
-            f'INSERT INTO {table} (user_id_hash, activity, end_time, channel_id_token, message, custom_id, triggered) '
-            f'VALUES (?, ?, ?, ?, ?, ?, ?)'
+            f'INSERT INTO {table} (user_id_hash, activity, end_time, channel_id_token, user_name_token, message, custom_id, triggered) '
+            f'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         )
         try:
-            cur.execute(sql, (functions.create_hash(user_id), activity, end_time, functions.encrypt(channel_id), message, custom_id, triggered))
+            cur.execute(sql, (functions.create_hash(user_id), activity, end_time, functions.encrypt(channel_id),
+                              functions.encrypt(user_name), message, custom_id, triggered))
         except sqlite3.Error as error:
             await errors.log_error(
                 strings.INTERNAL_ERROR_SQLITE3.format(error=error, table=table, function=function_name, sql=sql)

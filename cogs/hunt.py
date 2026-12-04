@@ -4,13 +4,13 @@ import asyncio
 from datetime import timedelta
 from math import ceil, floor
 import re
-from typing import Union
 
 import discord
 from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import cooldowns, errors, reminders, tracking, users
 from resources import emojis, exceptions, functions, regex, settings, strings
 
@@ -81,14 +81,14 @@ class HuntCog(commands.Cog):
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
                     try:
-                        embed_users.append(message.guild.get_member(user_id))
+                        embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                     except discord.NotFound:
                         pass
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if user_name_match is None:
                         await functions.add_warning_reaction(message)
                         await errors.log_error('Embed user not found in hunt cooldown message.', message)
@@ -144,8 +144,9 @@ class HuntCog(commands.Cog):
                     reminder_message = (user_settings.alert_hunt_partner.message
                                         .replace('{command}', command)
                                         .replace('{partner}', user_settings.partner_name))
+                user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(interaction_user.id, activity, time_left,
+                    await reminders.insert_user_reminder(interaction_user.id, user_name, activity, time_left,
                                                          message.channel.id, reminder_message,
                                                          overwrite_message=False)
                 )
@@ -167,10 +168,10 @@ class HuntCog(commands.Cog):
                 event_players = embed.fields[0].value.split('\n')[0]
                 players_found = re.findall(r'\s(.+?)(?:,|$)', event_players)
                 for user_name in players_found:
-                    users_found = await functions.get_member_by_name(self.bot, message.guild, user_name)
-                    if users_found:
+                    user_found = await users_cache.get_or_fetch_user_by_name(message.guild, user_name)
+                    if user_found:
                         try:
-                            user_settings = await users.get_user(users_found[0].id)
+                            user_settings = await users.get_user(user_found.id)
                         except exceptions.FirstTimeUserError:
                             continue
                         await reminders.reduce_reminder_time_percentage(user_settings, 100, ['hunt',])
@@ -413,8 +414,9 @@ class HuntCog(commands.Cog):
                 reminder_created = False
                 if user_settings.alert_hunt.enabled and time_left >= timedelta(0):
                     reminder_message = user_settings.alert_hunt.message.replace('{command}', user_command)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'hunt', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'hunt', time_left,
                                                              message.channel.id, reminder_message)
                     )
                     reminder_created = True
@@ -422,8 +424,9 @@ class HuntCog(commands.Cog):
                     and not user_settings.hunt_reminders_combined and user_settings.partner_name is not None):
                     reminder_message = (user_settings.alert_hunt_partner.message.replace('{command}', hunt_command)
                                         .replace('{partner}', user_settings.partner_name))
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'hunt-partner', time_left_partner_hunt,
+                        await reminders.insert_user_reminder(user.id, user_name, 'hunt-partner', time_left_partner_hunt,
                                                              message.channel.id, reminder_message)
                     )
                     reminder_created = True
@@ -434,7 +437,7 @@ class HuntCog(commands.Cog):
                 if together and partner is not None:
                     await partner.update(partner_hunt_end_time=current_time + time_left_partner_hunt)
                     if partner_alerts_enabled:
-                        partner_discord = await functions.get_discord_user(self.bot, user_settings.partner_id)
+                        partner_discord = await users_cache.get_or_fetch_user_by_id(self.bot, user_settings.partner_id)
                         partner_global_name = partner_discord.global_name if partner_discord.global_name is not None else partner_discord.name
                         # Check for lootboxes, hardmode and send alert. This checks for the set partner, NOT for the automatically detected partner, to prevent shit from happening
                         alert_items = {
@@ -600,8 +603,9 @@ class HuntCog(commands.Cog):
                                           * (1 - (1.535 * (1 - user_settings.user_pocket_watch_multiplier))))
                     if time_left < timedelta(0): return
                     reminder_message = user_settings.alert_hunt.message.replace('{command}', user_command)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'hunt', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'hunt', time_left,
                                                             message.channel.id, reminder_message)
                     )
                     await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -646,8 +650,9 @@ class HuntCog(commands.Cog):
                                           * (1 - (1.535 * (1 - user_settings.user_pocket_watch_multiplier))))
                     if time_left < timedelta(0): return
                     reminder_message = user_settings.alert_hunt.message.replace('{command}', user_command)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'hunt', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'hunt', time_left,
                                                                 message.channel.id, reminder_message)
                     )
                     asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'hunt'))

@@ -134,8 +134,9 @@ class EventsCog(commands.Cog):
                     time_left = time_left - time_elapsed
                     if time_left < timedelta(0): continue
                     if time_left.total_seconds() > 0:
+                        user_name = user.global_name if user.global_name is not None else user.name
                         reminder: reminders.Reminder = (
-                            await reminders.insert_user_reminder(user.id, cd_activity, time_left,
+                            await reminders.insert_user_reminder(user.id, user_name, cd_activity, time_left,
                                                                 message.channel.id, cd_message, overwrite_message=False)
                         )
                         if not reminder.record_exists:

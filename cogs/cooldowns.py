@@ -9,6 +9,7 @@ from discord.ext import bridge, commands
 from datetime import timedelta
 
 from cache import messages
+from cache import users as users_cache
 from database import alts, errors, reminders, users
 from database import cooldowns as cooldowns_db
 from resources import emojis, exceptions, functions, regex, settings, strings
@@ -74,12 +75,12 @@ class CooldownsCog(commands.Cog):
             user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
             if user_id_match:
                 user_id = int(user_id_match.group(1))
-                embed_users.append(message.guild.get_member(user_id))
+                embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
             else:
                 user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                 if user_name_match:
                     user_name = user_name_match.group(1)
-                    embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                    embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                 if not user_name_match or not embed_users:
                     await functions.add_warning_reaction(message)
                     return
@@ -90,7 +91,7 @@ class CooldownsCog(commands.Cog):
                     for embed_user in embed_users:
                         if embed_user is not None:
                             if embed_user.id in user_alts:
-                                interaction_user = message.guild.get_member(embed_user.id)
+                                interaction_user = await users_cache.get_or_fetch_user_by_id(self.bot, embed_user.id)
                                 alt_found = True
                 if not alt_found: return
             try:
@@ -332,8 +333,9 @@ class CooldownsCog(commands.Cog):
                 if user_settings.multiplier_management_enabled:
                     await user_settings.update_multiplier(cd_activity, time_left)
                 if time_left.total_seconds() > 0:
+                    user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(interaction_user.id, cd_activity, time_left,
+                        await reminders.insert_user_reminder(interaction_user.id, user_name, cd_activity, time_left,
                                                              message.channel.id, cd_message, overwrite_message=False)
                     )
                     if not reminder.record_exists:
@@ -377,12 +379,12 @@ class CooldownsCog(commands.Cog):
             user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
             if user_id_match:
                 user_id = int(user_id_match.group(1))
-                embed_users.append(message.guild.get_member(user_id))
+                embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
             else:
                 user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                 if user_name_match:
                     user_name = user_name_match.group(1)
-                    embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                    embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                 if not user_name_match or not embed_users:
                     return
             if interaction_user not in embed_users: return

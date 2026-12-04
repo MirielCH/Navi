@@ -10,6 +10,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import emojis, exceptions, functions, regex, settings, strings
 
@@ -90,7 +91,7 @@ class ChristmasCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -124,8 +125,9 @@ class ChristmasCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring_match.group(1))
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_chimney.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'chimney', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'chimney', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -144,7 +146,7 @@ class ChristmasCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -173,8 +175,9 @@ class ChristmasCog(commands.Cog):
                 time_left = end_time - current_time
                 user_command = await functions.get_slash_command(user_settings, 'xmas calendar')
                 reminder_message = user_settings.alert_advent.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'advent-calendar', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'advent-calendar', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -201,8 +204,9 @@ class ChristmasCog(commands.Cog):
                 if not user_settings.bot_enabled or not user_settings.alert_eternal_present.enabled: return
                 user_command = await functions.get_slash_command(user_settings, 'xmas open')
                 reminder_message = user_settings.alert_eternal_present.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'eternal-presents', timedelta(hours=24),
+                    await reminders.insert_user_reminder(user.id, user_name, 'eternal-presents', timedelta(hours=24),
                                                          message.channel.id, reminder_message)
                 )   
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -232,12 +236,12 @@ class ChristmasCog(commands.Cog):
                 user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
-                    embed_users.append(message.guild.get_member(user_id))
+                    embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if not user_name_match or not embed_users:
                         await functions.add_warning_reaction(message)
                         return
@@ -293,8 +297,9 @@ class ChristmasCog(commands.Cog):
                 if time_left < timedelta(0): return
                 user_command = await functions.get_slash_command(user_settings, 'xmas chimney')
                 reminder_message = user_settings.alert_chimney.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'chimney', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'chimney', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'chimney'))
@@ -305,8 +310,9 @@ class ChristmasCog(commands.Cog):
                     'now stuck in the chimney', #TODO: Portuguese
                 ]
                 if any(search_string in message_content.lower() for search_string in search_strings_stuck):
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'unstuck', timedelta(minutes=5),
+                        await reminders.insert_user_reminder(user.id, user_name, 'unstuck', timedelta(minutes=5),
                                                              message.channel.id,
                                                              '{name} Hey! Good news! You got unstuck from that chimney!')
                     )
@@ -568,8 +574,9 @@ class ChristmasCog(commands.Cog):
                 if time_left < timedelta(0): return
                 user_command = await functions.get_slash_command(user_settings, 'xmas open')
                 reminder_message = user_settings.alert_eternal_present.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'eternal-presents', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'eternal-presents', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)

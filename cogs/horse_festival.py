@@ -10,6 +10,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import emojis, exceptions, functions, regex, settings, strings
 
@@ -38,12 +39,12 @@ class HorseFestivalCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message_after.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
                             user_name = user_name_match.group(1)
-                            user = await functions.get_member_by_name(self.bot, message_after.guild, user_name)
+                            user = await users_cache.get_or_fetch_user_by_name(message.guild, user_name)
                         else:
                             await functions.add_warning_reaction(message_after)
                             await errors.log_error('User not found in minirace embed.', message_after)
@@ -68,8 +69,9 @@ class HorseFestivalCog(commands.Cog):
                 end_time = midnight_today + timedelta(days=1, minutes=6, seconds=random.randint(60, 300))
                 time_left = end_time - current_time
                 reminder_message = user_settings.alert_minirace.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'minirace', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'minirace', time_left,
                                                          message_after.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message_after, reminder, user_settings)
@@ -132,8 +134,9 @@ class HorseFestivalCog(commands.Cog):
                 if user_settings.alert_horse_breed.enabled:
                     user_command = await functions.get_slash_command(user_settings, 'horse breeding')
                     reminder_message = user_settings.alert_horse_breed.message.replace('{command}', user_command)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'horse', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'horse', time_left,
                                                             message.channel.id, reminder_message)
                     )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'horse'))
@@ -172,8 +175,9 @@ class HorseFestivalCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring_match.group(1))
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_megarace.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'megarace', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'megarace', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -209,8 +213,9 @@ class HorseFestivalCog(commands.Cog):
                 end_time = midnight_today + timedelta(days=1, minutes=6)
                 time_left = end_time - current_time
                 reminder_message = user_settings.alert_minirace.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'minirace', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'minirace', time_left,
                                                          message.channel.id, reminder_message)
                 )
 
@@ -248,8 +253,9 @@ class HorseFestivalCog(commands.Cog):
                 end_time = midnight_today + timedelta(days=1, minutes=6, seconds=random.randint(60, 300))
                 time_left = end_time - current_time
                 reminder_message = user_settings.alert_minirace.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'minirace', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'minirace', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'minirace'))
@@ -283,7 +289,7 @@ class HorseFestivalCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if not user_name_match:
@@ -316,8 +322,9 @@ class HorseFestivalCog(commands.Cog):
                     return
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring_match.group(1))
                 reminder_message = user_settings.alert_megarace.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'megarace', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'megarace', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -371,8 +378,9 @@ class HorseFestivalCog(commands.Cog):
                     if timestring in ('0d 0h 0m 0s', '0h 0m 0s'): return
                     time_left = await functions.calculate_time_left_from_timestring(message, timestring)
                 reminder_message = user_settings.alert_megarace.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'megarace', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'megarace', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -392,13 +400,8 @@ class HorseFestivalCog(commands.Cog):
                         await errors.log_error('User not found in megarace boost done message.', message)
                         return
                     user_name = user_name_match.group(1)
-                    guild_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
-                    if not guild_users: return
-                    if len(guild_users) > 1:
-                        await functions.add_warning_reaction(message)
-                        await errors.log_error(f'User {user_name} not unique in megarace boost done message. Found {guild_users}.', message)
-                        return
-                    user = guild_users[0]
+                    user = await users_cache.get_or_fetch_user_by_name(message.guild, user_name)
+                    if not user: return
                 try:
                     user_settings: users.User = await users.get_user(user.id)
                 except exceptions.FirstTimeUserError:
@@ -500,7 +503,7 @@ class HorseFestivalCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if not user_name_match:

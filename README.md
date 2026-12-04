@@ -35,9 +35,8 @@ If you don't want to run Navi yourself, you can invite [Navi Lite](https://canar
 ## Required intents
 
 • guilds  
-• members  
-• message_content  
 • messages  
+• message_content (this is a privileged intent!)  
 
 ## Required permissions
 
@@ -64,7 +63,7 @@ The following commands are available:
 
 ### `/dev cache`  
 
-Shows the size of the local message cache. All user messages containing a mention of epic rpg or starting with "rpg " are cached for 1 minute to speed up command detection.  
+Shows the size of the local message and user cache. All user messages containing a mention of epic rpg or starting with "rpg " are cached for 1 minute to speed up command detection.  
 
 ### `/dev consolidate`  
 

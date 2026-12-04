@@ -8,6 +8,7 @@ import discord
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import exceptions, functions, regex, settings
 
@@ -61,7 +62,7 @@ class EpicItemsCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -97,8 +98,9 @@ class EpicItemsCog(commands.Cog):
                 if user_settings.multiplier_management_enabled:
                     await user_settings.update_multiplier(activity, time_left)
                 reminder_message = user_settings.alert_epic.message
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, activity, time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, activity, time_left,
                                                         message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -155,8 +157,9 @@ class EpicItemsCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'epic')
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_epic.message
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'epic', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'epic', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'epic'))
@@ -201,8 +204,9 @@ class EpicItemsCog(commands.Cog):
                 except exceptions.NoDataFoundError:
                     pass
                 reminder_message = user_settings.alert_epic.message
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'epic', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'epic', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'epic'))

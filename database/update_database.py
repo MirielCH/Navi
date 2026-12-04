@@ -979,6 +979,11 @@ def update_database() -> bool:
         finally:            
             cur.execute("PRAGMA foreign_keys=ON")
 
+    if db_version < 33:
+        sqls += [
+            "ALTER TABLE reminders_users ADD user_name_token BLOB",
+        ]
+
     # Run all SQLs since version 32
     for sql in sqls:
         try:

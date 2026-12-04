@@ -8,7 +8,7 @@ from discord.ext import bridge, commands
 
 from cache import messages
 from database import errors, reminders, users
-from resources import exceptions, functions, regex, settings
+from resources import emojis, exceptions, functions, regex, settings
 
 
 class HorseRaceCog(commands.Cog):
@@ -40,6 +40,7 @@ class HorseRaceCog(commands.Cog):
         if message.author.id not in [settings.EPIC_RPG_ID, settings.TESTY_ID]: return
         if message.embeds: return
         message_content = message.content
+
         search_strings = [
             'the next race is in', #English
             'la siguiente carrera es en', #Spanish
@@ -92,8 +93,9 @@ class HorseRaceCog(commands.Cog):
             time_left = await functions.calculate_time_left_from_timestring(message, timestring)
             if time_left < timedelta(0): return
             reminder_message = user_settings.alert_horse_race.message.replace('{event}', 'horse race')
+            user_name = user.global_name if user.global_name is not None else user.name
             reminder: reminders.Reminder = (
-                await reminders.insert_user_reminder(user.id, 'horse-race', time_left,
+                await reminders.insert_user_reminder(user.id, user_name, 'horse-race', time_left,
                                                     message.channel.id, reminder_message)
             )
             await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -103,10 +105,57 @@ class HorseRaceCog(commands.Cog):
                 user_command = f"{command_breed} or {command_race}"
                 time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'horse')
                 reminder_message = user_settings.alert_horse_breed.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'horse', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'horse', time_left,
                                                          message.channel.id, reminder_message)
                 )
+            await functions.call_ready_command(self.bot, message, user, user_settings, 'horse')
+            
+        search_strings = [
+            'your horse is too fast to join a race', #English
+            'your horse is too fast to join a race', #TODO: Spanish
+            'your horse is too fast to join a race', #TODO: Portuguese
+        ]
+        if any(search_string in message_content.lower() for search_string in search_strings):
+            user_name = user_command_message = None
+            user = await functions.get_interaction_user(message)
+            if user is None:
+                if message.mentions:
+                    user = message.mentions[0]
+                else:
+                    user_command_message = (
+                        await messages.find_message(message.channel.id, regex.COMMAND_HORSE_RACE)
+                    )
+                    if not user_name_match or user_command_message is None:
+                        await functions.add_warning_reaction(message)
+                        await errors.log_error('User not found in horse race message.', message)
+                        return
+                    user = user_command_message.author
+            try:
+                user_settings: users.User = await users.get_user(user.id)
+            except exceptions.FirstTimeUserError:
+                return
+            if not user_settings.bot_enabled or not user_settings.alert_horse_breed.enabled: return
+            try:
+                reminder = await reminders.get_user_reminder(user.id, 'horse-race')
+                await reminder.delete()
+            except exceptions.NoDataFoundError:
+                pass
+            if user_settings.alert_horse_race.enabled:
+                await user_settings.update(alert_horse_race_enabled=False) # User can't join horse races with a T10.999
+            time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'horse')
+            command_breed = await functions.get_slash_command(user_settings, 'horse breeding')
+            command_race = await functions.get_slash_command(user_settings, 'horse race')
+            user_command = f"{command_breed} or {command_race}"
+            reminder_message = user_settings.alert_horse_breed.message.replace('{command}', user_command)
+            user_name = user.global_name if user.global_name is not None else user.name
+            reminder: reminders.Reminder = (
+                await reminders.insert_user_reminder(user.id, user_name, 'horse', time_left,
+                                                     message.channel.id, reminder_message)
+            )
+            await functions.add_reminder_reaction(message, reminder, user_settings)
+
             await functions.call_ready_command(self.bot, message, user, user_settings, 'horse')
 
 

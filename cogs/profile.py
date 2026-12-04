@@ -8,6 +8,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import exceptions, functions, regex, settings
 
@@ -75,14 +76,14 @@ class ProfileCog(commands.Cog):
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
                     try:
-                        embed_users.append(message.guild.get_member(user_id))
+                        embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                     except discord.NotFound:
                         pass
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     else:
                         await functions.add_warning_reaction(message)
                         await errors.log_error('Embed user not found in profile message.', message)
@@ -159,14 +160,14 @@ class ProfileCog(commands.Cog):
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
                     try:
-                        embed_users.append(message.guild.get_member(user_id))
+                        embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                     except discord.NotFound:
                         pass
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     else:
                         await functions.add_warning_reaction(message)
                         await errors.log_error('Embed user not found in eternal profile message.', message)
@@ -190,8 +191,9 @@ class ProfileCog(commands.Cog):
                     time_elapsed = current_time - bot_answer_time
                     time_left -= time_elapsed
                     reminder_message = user_settings.alert_eternity_sealing.message
+                    user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(interaction_user.id, 'eternity-sealing', time_left,
+                        await reminders.insert_user_reminder(interaction_user.id, user_name, 'eternity-sealing', time_left,
                                                              message.channel.id, reminder_message)
                     )
                     await functions.add_reminder_reaction(message, reminder, user_settings)

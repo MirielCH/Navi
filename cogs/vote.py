@@ -85,8 +85,9 @@ class VoteCog(commands.Cog):
                         time_left = await functions.calculate_time_left_from_timestring(message, timestring)
                         if time_left < timedelta(0): return
                         reminder_message = user_settings.alert_vote.message.replace('{command}', user_command)
+                        user_name = user.global_name if user.global_name is not None else user.name
                         reminder: reminders.Reminder = (
-                            await reminders.insert_user_reminder(user.id, 'vote', time_left,
+                            await reminders.insert_user_reminder(user.id, user_name, 'vote', time_left,
                                                                 message.channel.id, reminder_message)
                         )
                         await functions.add_reminder_reaction(message, reminder, user_settings)

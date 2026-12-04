@@ -8,6 +8,7 @@ import discord
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, guilds, users
 from resources import emojis, exceptions, functions, regex, settings, strings
 
@@ -519,7 +520,7 @@ class AutoFlexCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_autor)
                         if user_name_match:
@@ -724,7 +725,7 @@ class AutoFlexCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_autor)
                         if user_name_match:
@@ -770,7 +771,7 @@ class AutoFlexCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_autor)
                         if user_name_match:
@@ -811,7 +812,7 @@ class AutoFlexCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_autor)
                         if user_name_match:
@@ -999,17 +1000,8 @@ class AutoFlexCog(commands.Cog):
                 item_name = match.group(4)
                 event = item_events.get(item_name.lower().replace('**',''), None)
                 if event is None: return
-                guild_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
-                if len(guild_users) > 1:
-                    await functions.add_warning_reaction(message)
-                    await message.channel.send(
-                        f'Congratulations **{user_name}**, you found something worthy of an auto flex!\n'
-                        f'Sadly I am unable to determine who you are as your username is not unique.\n'
-                        f'To resolve this, either change your username (not nickname!) or use slash commands next time.'
-                    )
-                    return
-                if not guild_users: return
-                user = guild_users[0]
+                user = await users_cache.get_or_fetch_user_by_name(message.guild, user_name)
+                if not user: return
                 try:
                     user_settings: users.User = await users.get_user(user.id)
                 except exceptions.FirstTimeUserError:
@@ -1062,7 +1054,7 @@ class AutoFlexCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_command_message = (
                             await messages.find_message(message.channel.id, regex.COMMAND_ULTRAINING,
@@ -1146,7 +1138,7 @@ class AutoFlexCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_autor)
                         if user_name_match:
@@ -1265,6 +1257,7 @@ class AutoFlexCog(commands.Cog):
                 'contribu', #All languages, void contributions
                 'epic bundle', #All languages, halloween shop
                 'epic coins', #All languages, epic shop
+                'epic horse race', #All languages, T10.999 horse race
             ]
             if len(message_content.split('\n')) > 1:
                 if (any(search_string in message_content.lower() for search_string in search_strings)
@@ -1394,17 +1387,8 @@ class AutoFlexCog(commands.Cog):
                 event = item_events.get(item_name.lower().replace('**',''), None)
                 if event is None: return
                 if user is None:
-                    guild_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
-                    if len(guild_users) > 1:
-                        await functions.add_warning_reaction(message)
-                        await message.reply(
-                            f'Congratulations, you found something worthy of an auto flex!\n'
-                            f'Sadly I am unable to determine who you are as your username is not unique.\n'
-                            f'To resolve this, either change your username (not nickname!) or use slash commands next time.'
-                        )
-                        return
-                    if not guild_users: return
-                    user = guild_users[0]
+                    user = await users_cache.get_or_fetch_user_by_name(message.guild, user_name)
+                if not user: return
                 try:
                     user_settings: users.User = await users.get_user(user.id)
                 except exceptions.FirstTimeUserError:

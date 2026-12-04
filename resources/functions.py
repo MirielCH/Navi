@@ -121,18 +121,6 @@ async def get_message_from_channel_history(channel: discord.TextChannel, regex: 
     return None
 
 
-async def get_discord_user(bot: bridge.AutoShardedBot, user_id: int) -> discord.User | None:
-    """Checks the user cache for a user and makes an additional API call if not found. Returns None if user not found."""
-    await bot.wait_until_ready()
-    user: discord.User | None = bot.get_user(user_id)
-    if user is None:
-        try:
-            user = await bot.fetch_user(user_id)
-        except discord.NotFound:
-            pass
-    return user
-
-
 async def get_discord_channel(bot: bridge.AutoShardedBot, channel_id: int | None) -> GuildChannel | PrivateChannel | discord.Thread | None:
     """Checks the channel cache for a channel and makes an additional API call if not found. Returns None if channel not found."""
     if channel_id is None: return None
@@ -176,31 +164,6 @@ async def get_match_from_patterns(patterns: list[str], string: str) -> re.Match 
         match: re.Match | None = re.search(pattern, string, re.IGNORECASE)
         if match: break
     return match
-
-
-# --- Get members ---
-async def get_member_by_name(bot: discord.AutoShardedBot, guild: discord.Guild | None, user_name: str) -> list[discord.Member]:
-    """Returns all guild members with the given name
-    If no guild member with the name is found, this function searches in all members the bot can see.
-    """
-    members: list[discord.Member] = []
-    if guild is None: return members
-    for member in guild.members:
-        if await encode_text(member.name) == await encode_text(user_name) and not member.bot:
-            try:
-                await users.get_user(member.id)
-            except exceptions.FirstTimeUserError:
-                continue
-            members.append(member)
-    if not members:
-        for member in bot.get_all_members():
-            if await encode_text(member.name) == await encode_text(user_name) and not member.bot:
-                try:
-                    await users.get_user(member.id)
-                except exceptions.FirstTimeUserError:
-                    continue
-                members.append(member)
-    return members
 
 
 # --- Time calculations ---
@@ -923,34 +886,47 @@ async def get_void_training_answer_text(message: discord.Message, user_settings:
     all_settings: dict[str, str] = await settings_db.get_settings()
     answer: str = ''
     current_time: datetime = utils.utcnow()
-    a16_seal_time: datetime = all_settings.get('a16_seal_time', None)
-    a17_seal_time: datetime = all_settings.get('a17_seal_time', None)
-    a18_seal_time: datetime = all_settings.get('a18_seal_time', None)
-    a19_seal_time: datetime = all_settings.get('a19_seal_time', None)
-    a20_seal_time: datetime = all_settings.get('a20_seal_time', None)
-    seal_times: list[str] = [a16_seal_time, a17_seal_time, a18_seal_time, a19_seal_time, a20_seal_time]
-    seal_times_areas_days: dict[int, int] = {}
+    a16_seal_time: str | None = all_settings.get('a16_seal_time', None)
+    a17_seal_time: str | None = all_settings.get('a17_seal_time', None)
+    a18_seal_time: str | None = all_settings.get('a18_seal_time', None)
+    a19_seal_time: str | None = all_settings.get('a19_seal_time', None)
+    a20_seal_time: str | None = all_settings.get('a20_seal_time', None)
+    seal_times: list[str | None] = [a16_seal_time, a17_seal_time, a18_seal_time, a19_seal_time, a20_seal_time]
+    seal_times_areas_days: dict[int, str] = {}
     seal_times_days: list[str] = []
     area_no: int
     seal_time: datetime
-    for area_no, seal_time in enumerate(seal_times, 16):
-        if seal_time is not None:
+    seal_time_str: str | None
+    for area_no, seal_time_str in enumerate(seal_times, 16):
+        if seal_time_str is not None:
+            seal_time: datetime = datetime.fromisoformat(seal_time_str)
             time_left = seal_time - current_time
             if seal_time > current_time:
                 seal_times_areas_days[area_no] = str(time_left.days)
                 seal_times_days.append(str(time_left.days))
     matches: list[str] = []
-    action_row: discord.ActionRow
-    for _, action_row in enumerate(message.components, start=1):
-        button: discord.Button
-        for button in action_row.children:
-            if button.label in seal_times_days:
-                matches.append(button.label)
-    if len(matches) == 1: answer = f'`{matches[0]}`'
-    if not answer:
-        days: int
-        for area_no, days in seal_times_areas_days.items():
-            answer = f'{answer}\n{emojis.BP}Area **{area_no}** will close in **{days}** days.'.strip()
+    row: int  
+    action_row: discord.Component  
+    for row, action_row in enumerate(message.components, start=1):
+        if isinstance(action_row, discord.ActionRow):
+            for button in action_row.children:
+                if isinstance(button, discord.Button):
+                    if button.label in seal_times_days:
+                        matches.append(button.label)
+    buttons: dict[int, dict[str | None, tuple[str | None, discord.PartialEmoji | None, bool]]] = {}
+    if len(matches) == 1:
+        for row, action_row in enumerate(message.components, start=1):
+            buttons[row] = {}
+            if isinstance(action_row, discord.ActionRow):
+                for button in action_row.children:
+                    if isinstance(button, discord.Button):
+                        if button.label == matches[0]:
+                            buttons[row][button.custom_id] = (button.label, button.emoji, True)
+                        else:
+                            buttons[row][button.custom_id] = (button.label, button.emoji, False)
+    days: str
+    for area_no, days in seal_times_areas_days.items():
+        answer = f'{answer}\n{emojis.BP}Area **{area_no}** will close in **{days}** days.'.strip()
     if not answer:
         command_void_areas: str = await get_slash_command(user_settings, 'void areas')
         answer = (

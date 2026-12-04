@@ -1,11 +1,11 @@
 # cache.py
-"""Collects messages containing rpg and mention commands for the local cache"""
+"""Collects messages and users for the local cache"""
 
 import discord
 from discord.ext import bridge, commands
 
-from cache import messages
-from resources import settings
+from cache import messages, users
+from resources import functions, settings
 
 class CacheCog(commands.Cog):
     """Cog that contains the cache commands"""
@@ -28,6 +28,7 @@ class CacheCog(commands.Cog):
             return
         if message.content.lower().startswith(('rpg ', 'testy ')):
             await messages.store_message(message)
+            await users.store_user(message.author)
             return
         if message.mentions:
             for mentioned_user in message.mentions:
@@ -36,6 +37,11 @@ class CacheCog(commands.Cog):
                     break
             if correct_mention:
                 await messages.store_message(message)
+                await users.store_user(message.author)
+        if message.author.bot:
+            interaction_user = await functions.get_interaction_user(message)
+            if interaction_user is not None:
+                await users.store_user(message.author)
 
 # Initialization
 def setup(bot: bridge.AutoShardedBot):

@@ -64,8 +64,9 @@ class MaintenanceCog(commands.Cog):
                 if time_left < timedelta(0): return
                 time_left = time_left + timedelta(seconds=random.randint(0, 5))
                 reminder_message: str = user_settings.alert_maintenance.message
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'maintenance', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'maintenance', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)

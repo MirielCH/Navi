@@ -7,9 +7,10 @@ import re
 import discord
 from discord import utils
 from discord.ext import bridge, commands
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from cache import messages
+from cache import users as users_cache
 from database import clans, errors, cooldowns, reminders, users
 from resources import emojis, exceptions, functions, regex, settings, strings
 
@@ -71,7 +72,7 @@ class ClanCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                         if user_name_match:
@@ -134,8 +135,9 @@ class ClanCog(commands.Cog):
                         command_raid = await functions.get_slash_command(user_settings, 'guild raid')
                         alert_message = f"{command_upgrade} or {command_raid}"
                     alert_message = user_settings.alert_guild.message.replace('{command}', alert_message)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'guild', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'guild', time_left,
                                                              message.channel.id, alert_message)
                     )
                     if not clan_alert_enabled:
@@ -245,8 +247,9 @@ class ClanCog(commands.Cog):
                         command_raid = await functions.get_slash_command(user_settings, 'guild raid')
                         alert_message = f"{command_upgrade} or {command_raid}"
                     alert_message = user_settings.alert_guild.message.replace('{command}', alert_message)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'guild', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'guild', time_left,
                                                              message.channel.id, alert_message)
                     )
                     if not clan_alert_enabled:
@@ -333,8 +336,9 @@ class ClanCog(commands.Cog):
                         command_raid = await functions.get_slash_command(user_settings, 'guild raid')
                         alert_message = f"{command_upgrade} or {command_raid}"
                     alert_message = user_settings.alert_guild.message.replace('{command}', alert_message)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'guild', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'guild', time_left,
                                                              message.channel.id, alert_message)
                     )
                     if not clan_alert_enabled:
@@ -440,8 +444,9 @@ class ClanCog(commands.Cog):
                         command_raid = await functions.get_slash_command(user_settings, 'guild raid')
                         alert_message = f"{command_upgrade} or {command_raid}"
                     alert_message = user_settings.alert_guild.message.replace('{command}', alert_message)
+                    user_name = user.global_name if user.global_name is not None else user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(user.id, 'guild', time_left,
+                        await reminders.insert_user_reminder(user.id, user_name, 'guild', time_left,
                                                              message.channel.id, alert_message)
                     )
                     if not clan_alert_enabled:

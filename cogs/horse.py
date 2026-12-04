@@ -8,6 +8,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import emojis, exceptions, functions, logs, regex, settings
 
@@ -72,12 +73,12 @@ class HorseCog(commands.Cog):
                 user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
-                    embed_users.append(message.guild.get_member(user_id))
+                    embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                 else:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if not user_name_match or not embed_users:
                         await functions.add_warning_reaction(message)
                         await errors.log_error('Embed user not found in horse cooldown message.', message)
@@ -98,8 +99,9 @@ class HorseCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring)
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_horse_breed.message.replace('{command}', user_command)
+                user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(interaction_user.id, 'horse', time_left,
+                    await reminders.insert_user_reminder(interaction_user.id, user_name, 'horse', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -123,7 +125,7 @@ class HorseCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, message_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
@@ -146,9 +148,9 @@ class HorseCog(commands.Cog):
                     breeding_partner_line = embed.description.split('\n')[1]
                     breeding_partner_name_match = re.search(r'^\*\*(.+?)\*\* ', breeding_partner_line)
                     breeding_partner_name = breeding_partner_name_match.group(1)
-                    guild_members = await functions.get_member_by_name(self.bot, message.guild, breeding_partner_name)
-                    if guild_members:
-                        breeding_users.append(guild_members[0])
+                    guild_member = await users_cache.get_or_fetch_user_by_name(message.guild, breeding_partner_name)
+                    if guild_member:
+                        breeding_users.append(guild_member)
                 for breeding_user in breeding_users:
                     try:
                         user_settings: users.User = await users.get_user(breeding_user.id)
@@ -159,8 +161,9 @@ class HorseCog(commands.Cog):
                     time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'horse')
                     if time_left < timedelta(0): continue
                     reminder_message = user_settings.alert_horse_breed.message.replace('{command}', user_command)
+                    user_name = breeding_user.global_name if breeding_user.global_name is not None else breeding_user.name
                     reminder: reminders.Reminder = (
-                       await reminders.insert_user_reminder(breeding_user.id, 'horse', time_left,
+                       await reminders.insert_user_reminder(breeding_user.id, user_name, 'horse', time_left,
                                                             message.channel.id, reminder_message)
                     )           
                     if not message.reactions:

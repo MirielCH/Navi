@@ -12,6 +12,7 @@ from discord import utils
 from discord.ext import bridge, commands, tasks
 
 from cache import messages
+from cache import users as users_cache
 from database import clans, errors, reminders, tracking, users
 from resources import emojis, exceptions, functions, logs, settings, strings
 
@@ -36,9 +37,13 @@ class TasksCog(commands.Cog):
 
         try:
             if first_reminder.reminder_type == 'user':
-                user = await functions.get_discord_user(self.bot, first_reminder.user_id)
-                user_global_name = user.global_name if user.global_name is not None else user.name
-                user_settings = await users.get_user(user.id)
+                user = await users_cache.get_user_by_id(first_reminder.user_id)
+                if user:
+                    user_global_name = user.global_name if user.global_name is not None else user.name
+                else:
+                    user_global_name = first_reminder.user_name
+                if user_global_name is None: user_global_name = str(first_reminder.user_id)
+                user_settings = await users.get_user(first_reminder.user_id)
                 if user_settings.reminder_channel_id is not None:
                     reminder_channel_id = user_settings.reminder_channel_id
                 else:
@@ -54,18 +59,18 @@ class TasksCog(commands.Cog):
                         if user_settings.dnd_mode_enabled:
                             message = f'**{user_global_name}** {reminder_message}\n'
                         else:
-                            message = f'{user.mention} {reminder_message}\n'
+                            message = f'<@{first_reminder.user_id}> {reminder_message}\n'
                     else:
                         reminder_message = reminder.message
                         if user_settings.dnd_mode_enabled:
                             message = f'{reminder_message.replace("{name}", f"**{user_global_name}**")}\n'
                         else:
-                            message = f'{reminder_message.replace("{name}", user.mention)}\n'
+                            message = f'{reminder_message.replace("{name}", f'<@{first_reminder.user_id}>')}\n'
                         mob_drop_emoji = emojis.MONSTER_DROP_AREAS_EMOJIS.get(user_settings.current_area, '')
                         message = message.replace('{drop_emoji}', mob_drop_emoji)
                         if reminder.activity == 'hunt' and not user_settings.hunt_reminders_combined:
                             try:
-                                hunt_partner_reminder = await reminders.get_user_reminder(user.id, 'hunt-partner')
+                                hunt_partner_reminder = await reminders.get_user_reminder(first_reminder.user_id, 'hunt-partner')
                             except exceptions.NoDataFoundError:
                                 hunt_partner_reminder = None
                             if hunt_partner_reminder is not None:
@@ -76,7 +81,7 @@ class TasksCog(commands.Cog):
                                         message = f'{message}➜ **{user_settings.partner_name}** will be ready in **{timestring}**.\n'
                         if reminder.activity == 'hunt-partner':
                             try:
-                                hunt_reminder = await reminders.get_user_reminder(user.id, 'hunt')
+                                hunt_reminder = await reminders.get_user_reminder(first_reminder.user_id, 'hunt')
                             except exceptions.NoDataFoundError:
                                 hunt_reminder = None
                             if hunt_reminder is not None:
@@ -293,6 +298,10 @@ class TasksCog(commands.Cog):
         except RuntimeError:
             pass 
         try:
+            self.delete_old_users_from_cache.start()
+        except RuntimeError:
+            pass 
+        try:
             self.reset_trade_daily_done.start()
         except RuntimeError:
             pass
@@ -410,9 +419,7 @@ class TasksCog(commands.Cog):
                 if weekly_report.best_raid is None:
                     message = f'{message}{emojis.BP} There were no cool raids. Not cool.\n'
                 else:
-                    best_user = await functions.get_discord_user(self.bot, weekly_report.best_raid.user_id)
-                    user_global_name = best_user.global_name if best_user.global_name is not None else best_user.name
-                    best_user_praise = weekly_report.praise.format(username=user_global_name)
+                    best_user_praise = weekly_report.praise.format(username=f'<@{weekly_report.best_raid.user_id}>')
                     message = (
                         f'{message}{emojis.BP} '
                         f'{best_user_praise} (_Best raid: {weekly_report.best_raid.energy:,}_ {emojis.ENERGY})\n'
@@ -420,16 +427,14 @@ class TasksCog(commands.Cog):
                 if weekly_report.worst_raid is None:
                     message = f'{message}{emojis.BP} There were no lame raids. How lame.\n'
                 else:
-                    worst_user = await functions.get_discord_user(self.bot, weekly_report.worst_raid.user_id)
-                    user_global_name = worst_user.global_name if worst_user.global_name is not None else worst_user.name
-                    worst_user_roast = weekly_report.roast.format(username=user_global_name)
+                    worst_user_roast = weekly_report.roast.format(username=f'<@{weekly_report.worst_raid.user_id}>')
                     message = (
                         f'{message}{emojis.BP} '
                         f'{worst_user_roast} (_Worst raid: {weekly_report.worst_raid.energy:,}_ {emojis.ENERGY})\n'
                     )
                 try:
                     clan_channel = await functions.get_discord_channel(self.bot, clan.channel_id)
-                    if clan_channel is not None: await clan_channel.send(message)
+                    if clan_channel is not None: await clan_channel.send(content=message, allowed_mentions=discord.AllowedMentions.none())
                 except:
                     pass
             # Delete leaderboard
@@ -489,6 +494,13 @@ class TasksCog(commands.Cog):
         deleted_messages_count = await messages.delete_old_messages(timedelta(minutes=10))
         if settings.DEBUG_MODE:
             logs.logger.debug(f'Deleted {deleted_messages_count} messages from message cache.')
+            
+    @tasks.loop(seconds=60)
+    async def delete_old_users_from_cache(self) -> None:
+        """Task that deletes users from the user cache that are older than 60 minutes"""
+        deleted_messages_count = await users_cache.delete_old_users(timedelta(minutes=60))
+        if settings.DEBUG_MODE:
+            logs.logger.debug(f'Deleted {deleted_messages_count} messages from user cache.')
 
     @tasks.loop(seconds=60)
     async def disable_event_reduction(self) -> None:

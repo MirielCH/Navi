@@ -36,7 +36,7 @@ COMMANDS_SERVER_SETTINGS: dict[str, Callable] = {
 class ReadyView(discord.ui.DesignerView):
     """View with button to toggle the auto_ready feature.
 
-    Also needs the message of the response with the view, so do AbortView.message = await message.reply('foo').
+    Also needs the message of the response with the view, so do ReadyView.message = await message.reply('foo').
 
     Returns
     -------
@@ -967,7 +967,7 @@ class RemindersListView(discord.ui.DesignerView):
 class StatsView(discord.ui.DesignerView):
     """View with a button to toggle command tracking.
 
-    Also needs the message of the response with the view, so do AbortView.message = await message.reply('foo').
+    Also needs the message of the response with the view, so do StatsView.message = await message.reply('foo').
 
     Returns
     -------

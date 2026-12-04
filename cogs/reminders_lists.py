@@ -5,8 +5,8 @@ import discord
 from discord.commands import slash_command
 from discord.ext import bridge, commands
 
+from cache import users as users_cache
 from content import reminders_lists
-from resources import functions
 
 
 class RemindersListsCog(commands.Cog):
@@ -48,7 +48,7 @@ class RemindersListsCog(commands.Cog):
                 await ctx.reply('Invalid user.')
                 return
             user_id = int(arg)
-            user = await functions.get_discord_user(self.bot, user_id)
+            user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
             if user is None:
                 await ctx.reply('This user doesn\'t exist.')
                 return
@@ -75,7 +75,7 @@ class RemindersListsCog(commands.Cog):
                 await ctx.reply('Invalid user.')
                 return
             user_id = int(arg)
-            user = await functions.get_discord_user(self.bot, user_id)
+            user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
             if user is None:
                 await ctx.reply('This user doesn\'t exist.')
                 return

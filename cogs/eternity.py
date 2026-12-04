@@ -86,8 +86,9 @@ class EternityCog(commands.Cog):
                 time_elapsed = current_time - bot_answer_time
                 time_left -= time_elapsed
                 reminder_message = user_settings.alert_eternity_sealing.message
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'eternity-sealing', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'eternity-sealing', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)

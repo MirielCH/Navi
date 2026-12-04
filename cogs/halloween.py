@@ -8,6 +8,7 @@ import discord
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import exceptions, functions, regex, settings
 
@@ -63,7 +64,7 @@ class HalloweenCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_author)
                         if user_name_match:
@@ -96,8 +97,9 @@ class HalloweenCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring_match.group(1))
                 if time_left < timedelta(0): return
                 reminder_message = user_settings.alert_boo.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'boo', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'boo', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -202,8 +204,9 @@ class HalloweenCog(commands.Cog):
                 user_command = await functions.get_slash_command(user_settings, 'hal boo')
                 time_left = timedelta(hours=2)
                 reminder_message = user_settings.alert_boo.message.replace('{command}', user_command)
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'boo', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'boo', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 asyncio.ensure_future(functions.call_ready_command(self.bot, message, user, user_settings, 'boo'))

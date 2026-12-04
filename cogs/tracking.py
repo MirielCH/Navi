@@ -10,6 +10,7 @@ from discord.commands import slash_command
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from content import tracking as tracking_cmd
 from database import errors, reminders, users, tracking
 from resources import emojis, functions, exceptions, regex, settings
@@ -44,14 +45,12 @@ class TrackingCog(commands.Cog):
         if not user:
             user_id_match = re.match(r'(\b[\d]{16,20}\b)', args)
             if user_id_match:
-                user = self.bot.get_user(int(user_id_match.group(1)))
-                if not user:
-                    await ctx.reply(f'No user found with id `{user_id_match.group(1)}`.')
-                    return
-        if user:
-            if user.bot:
-                await ctx.reply('Imagine trying to check the reminders of a bot.')
-                return
+                user = await users_cache.get_or_fetch_user_by_id(self.bot, int(user_id_match.group(1)))
+        if not user:
+            user = ctx.author
+        if user.bot:
+            await ctx.reply('Imagine trying to check the stats of a bot.')
+            return
         weeks_match = re.search(r'(\d+\s*w)', args.lower())
         days_match = re.search(r'(\d+\s*d)', args.lower())
         hours_match = re.search(r'(\d+\s*h)', args.lower())

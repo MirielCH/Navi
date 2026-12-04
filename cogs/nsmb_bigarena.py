@@ -106,8 +106,9 @@ class NotSoMiniBossBigArenaCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring)
                 if time_left < timedelta(0): return
                 time_left = time_left + timedelta(seconds=random.randint(0, 120))
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, event, time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, event, time_left,
                                                         message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -200,8 +201,9 @@ class NotSoMiniBossBigArenaCog(commands.Cog):
                 time_left = await functions.calculate_time_left_from_timestring(message, timestring)
                 if time_left < timedelta(0): return
                 time_left = time_left + timedelta(seconds=random.randint(0, 120))
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, event, time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, event, time_left,
                                                         message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -212,16 +214,18 @@ class NotSoMiniBossBigArenaCog(commands.Cog):
                         user_command = f"{command_dungeon} or {command_miniboss}"
                         time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'dungeon-miniboss')
                         reminder_message = user_settings.alert_dungeon_miniboss.message.replace('{command}', user_command)
+                        user_name = user.global_name if user.global_name is not None else user.name
                         reminder: reminders.Reminder = (
-                            await reminders.insert_user_reminder(user.id, 'dungeon-miniboss', time_left,
+                            await reminders.insert_user_reminder(user.id, user_name, 'dungeon-miniboss', time_left,
                                                                 message.channel.id, reminder_message)
                         )
                     if event == 'big-arena' and user_settings.alert_arena.enabled:
                         user_command = await functions.get_slash_command(user_settings, 'arena')
                         time_left = await functions.calculate_time_left_from_cooldown(message, user_settings, 'arena')
                         reminder_message = user_settings.alert_arena.message.replace('{command}', user_command)
+                        user_name = user.global_name if user.global_name is not None else user.name
                         reminder: reminders.Reminder = (
-                            await reminders.insert_user_reminder(user.id, 'arena', time_left,
+                            await reminders.insert_user_reminder(user.id, user_name, 'arena', time_left,
                                                                 message.channel.id, reminder_message)
                         )
                 await functions.call_ready_command(self.bot, message, user, user_settings, event)

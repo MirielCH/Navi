@@ -8,6 +8,7 @@ from discord import utils
 from discord.ext import bridge, commands
 
 from cache import messages
+from cache import users as users_cache
 from database import errors, reminders, users
 from resources import emojis, exceptions, functions, regex, settings, strings
 
@@ -76,12 +77,12 @@ class BoostsCog(commands.Cog):
                 user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                 if user_id_match:
                     user_id = int(user_id_match.group(1))
-                    embed_users.append(message.guild.get_member(user_id))
+                    embed_users.append(await users_cache.get_or_fetch_user_by_id(self.bot, user_id))
                 if not embed_users:
                     user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_author)
                     if user_name_match:
                         user_name = user_name_match.group(1)
-                        embed_users = await functions.get_member_by_name(self.bot, message.guild, user_name)
+                        embed_users.append(await users_cache.get_or_fetch_user_by_name(message.guild, user_name))
                     if not user_name_match or not embed_users:
                         return
                 if interaction_user not in embed_users: return
@@ -131,8 +132,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', active_item_activity.replace('-', ' '))
                         .replace('  ', ' ')
                     )
+                    user_name = interaction_user.global_name if interaction_user.global_name is not None else interaction_user.name
                     reminder: reminders.Reminder = (
-                        await reminders.insert_user_reminder(interaction_user.id, active_item_activity, time_left,
+                        await reminders.insert_user_reminder(interaction_user.id, user_name,active_item_activity, time_left,
                                                              message.channel.id, reminder_message)
                     )
                 updated_settings = {}
@@ -174,7 +176,7 @@ class BoostsCog(commands.Cog):
                     user_id_match = re.search(regex.USER_ID_FROM_ICON_URL, icon_url)
                     if user_id_match:
                         user_id = int(user_id_match.group(1))
-                        user = message.guild.get_member(user_id)
+                        user = await users_cache.get_or_fetch_user_by_id(self.bot, user_id)
                     if user is None:
                         user_name_match = re.search(regex.USERNAME_FROM_EMBED_AUTHOR, embed_author)
                         if user_name_match:
@@ -255,8 +257,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_emoji}', emojis.PARTY_POPPER)
                         .replace('{boost_item}', 'party popper')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'party-popper', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'party-popper', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -315,8 +318,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', item_activity.replace('-',' '))
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, item_activity, time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, item_activity, time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -353,8 +357,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', 'valentine boost')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'valentine-boost', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'valentine-boost', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -392,8 +397,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', 'halloween boost')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'halloween-boost', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'halloween-boost', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -431,8 +437,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', 'christmas boost')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'christmas-boost', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'christmas-boost', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -470,8 +477,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', 'easter boost')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'easter-boost', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'easter-boost', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -509,8 +517,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', 'summer boost')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'summer-boost', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'summer-boost', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -561,8 +570,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', f'{drink_color} drink')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, f'{drink_color}-drink', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, f'{drink_color}-drink', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -621,8 +631,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', boost_name)
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, boost_name.replace(' ', '-'), time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, boost_name.replace(' ', '-'), time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -670,8 +681,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_item}', 'egg-blessing')
                         .replace('  ', ' ')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'egg-blessing', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'egg-blessing', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 if not user_settings.auto_healing_active:
@@ -727,8 +739,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_emoji}', emojis.CARD_ROUND)
                         .replace('{boost_item}', 'round card')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'round-card', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'round-card', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 await functions.add_reminder_reaction(message, reminder, user_settings)
@@ -783,8 +796,9 @@ class BoostsCog(commands.Cog):
                         .replace('{boost_emoji}', emojis.MEGA_BOOST)
                         .replace('{boost_item}', 'mega boost')
                     )
+                user_name = user.global_name if user.global_name is not None else user.name
                 reminder: reminders.Reminder = (
-                    await reminders.insert_user_reminder(user.id, 'mega-boost', time_left,
+                    await reminders.insert_user_reminder(user.id, user_name, 'mega-boost', time_left,
                                                          message.channel.id, reminder_message)
                 )
                 if not user_settings.auto_healing_active:
